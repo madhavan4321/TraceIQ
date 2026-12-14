@@ -4,21 +4,32 @@ from __future__ import annotations
 
 import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from traceiq.models import (
     AnalysisStage,
     AnalysisStageStatus,
     ComparisonOptions,
+    DatasetMetadata,
     DatasetSource,
     InvestigationReport,
+    InvestigationRequest,
     SourceInvestigationRequest,
 )
-from traceiq.reporting.assembly import run_investigation_from_sources
+from traceiq.reporting.assembly import run_investigation, run_investigation_from_sources
+from traceiq.storage import (
+    DatasetNotFoundError,
+    DatasetSourceError,
+    DatasetStore,
+    DatasetStoreError,
+    DuplicateDatasetIdError,
+)
 from traceiq.storage.reports import (
     DuplicateReportIdError,
     ReportNotFoundError,
@@ -56,6 +67,39 @@ REPORT_DB_PATH = (
     if os.environ.get("TRACEIQ_REPORT_DB")
     else _default_report_db_path()
 )
+DATA_STORE_DIR = (
+    Path(os.environ["TRACEIQ_DATA_DIR"])
+    if os.environ.get("TRACEIQ_DATA_DIR")
+    else (
+        Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        if os.name == "nt"
+        else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    )
+    / "TraceIQ"
+    / "datasets"
+)
+
+
+class DatasetSnapshotResponse(BaseModel):
+    """Public dataset metadata; local snapshot paths are never exposed."""
+
+    dataset_id: str
+    name: str
+    format: str
+    size_bytes: int
+    content_sha256: str
+    created_at: datetime
+
+
+class DatasetInspectRequest(BaseModel):
+    persist: bool = False
+
+
+class DatasetComparisonRequest(BaseModel):
+    baseline_dataset_id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    candidate_dataset_id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    key_columns: list[str] = Field(default_factory=list)
+    persist: bool = False
 
 app = FastAPI(
     title="TraceIQ API",
@@ -68,6 +112,120 @@ app = FastAPI(
 def health() -> dict[str, str]:
     """Return a simple process health response without opening the report database."""
     return {"status": "ok"}
+
+
+@app.post("/v1/datasets", response_model=DatasetSnapshotResponse, status_code=201)
+async def add_dataset(
+    file: Annotated[UploadFile, File(description="CSV dataset to store.")],
+    dataset_id: Annotated[str | None, Form()] = None,
+    name: Annotated[str | None, Form()] = None,
+) -> DatasetSnapshotResponse:
+    """Capture an uploaded CSV as an immutable, reusable dataset snapshot."""
+    with tempfile.TemporaryDirectory(prefix="traceiq-api-") as temp_dir:
+        staged_path = Path(temp_dir) / "upload.csv"
+        try:
+            await _stage_upload(file, staged_path)
+            store = await run_in_threadpool(DatasetStore, DATA_STORE_DIR)
+            metadata = await run_in_threadpool(
+                store.add_csv,
+                staged_path,
+                dataset_id=dataset_id,
+                name=name or _safe_upload_name(file.filename),
+            )
+        except HTTPException:
+            raise
+        except DuplicateDatasetIdError as exc:
+            raise HTTPException(status_code=409, detail="Dataset ID already exists") from exc
+        except DatasetSourceError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except DatasetStoreError as exc:
+            if (
+                "dataset_id must contain" in str(exc)
+                or "Dataset name must not be empty" in str(exc)
+            ):
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise HTTPException(status_code=500, detail="Dataset storage is unavailable") from exc
+        finally:
+            await file.close()
+    return _dataset_response(metadata)
+
+
+@app.get("/v1/datasets", response_model=list[DatasetSnapshotResponse])
+def list_datasets() -> list[DatasetSnapshotResponse]:
+    try:
+        return [_dataset_response(item) for item in DatasetStore(DATA_STORE_DIR).list()]
+    except DatasetStoreError as exc:
+        status = 422 if "dataset_id must contain" in str(exc) else 500
+        detail = str(exc) if status == 422 else "Dataset storage is unavailable"
+        raise HTTPException(status_code=status, detail=detail) from exc
+
+
+@app.get("/v1/datasets/{dataset_id}", response_model=DatasetSnapshotResponse)
+def get_dataset(dataset_id: str) -> DatasetSnapshotResponse:
+    try:
+        return _dataset_response(DatasetStore(DATA_STORE_DIR).get(dataset_id))
+    except DatasetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DatasetStoreError as exc:
+        raise HTTPException(status_code=422 if "dataset_id must contain" in str(exc) else 500,
+                            detail=str(exc) if "dataset_id must contain" in str(exc)
+                            else "Dataset storage is unavailable") from exc
+
+
+@app.delete("/v1/datasets/{dataset_id}", status_code=204)
+def delete_dataset(dataset_id: str) -> None:
+    try:
+        DatasetStore(DATA_STORE_DIR).delete(dataset_id)
+    except DatasetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DatasetStoreError as exc:
+        raise HTTPException(status_code=422 if "dataset_id must contain" in str(exc) else 500,
+                            detail=str(exc) if "dataset_id must contain" in str(exc)
+                            else "Dataset storage is unavailable") from exc
+
+
+@app.post("/v1/datasets/{dataset_id}/inspect", response_model=InvestigationReport)
+async def inspect_stored_dataset(
+    dataset_id: str,
+    body: Annotated[DatasetInspectRequest | None, Body()] = None,
+) -> InvestigationReport:
+    try:
+        store = await run_in_threadpool(DatasetStore, DATA_STORE_DIR)
+        dataset = await run_in_threadpool(store.get, dataset_id)
+        request = InvestigationRequest(operation="inspect", datasets=(dataset,))
+        report = await run_in_threadpool(run_investigation, request)
+    except DatasetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DatasetStoreError as exc:
+        status = 422 if "dataset_id must contain" in str(exc) else 500
+        detail = str(exc) if status == 422 else "Dataset storage is unavailable"
+        raise HTTPException(status_code=status, detail=detail) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _persist_report(report, body.persist if body else False)
+    return report
+
+
+@app.post("/v1/dataset-comparisons", response_model=InvestigationReport)
+async def compare_stored_datasets(body: DatasetComparisonRequest) -> InvestigationReport:
+    try:
+        store = await run_in_threadpool(DatasetStore, DATA_STORE_DIR)
+        baseline = await run_in_threadpool(store.get, body.baseline_dataset_id)
+        candidate = await run_in_threadpool(store.get, body.candidate_dataset_id)
+        request = InvestigationRequest(
+            operation="compare",
+            datasets=(baseline, candidate),
+            comparison_options=ComparisonOptions(key_columns=tuple(body.key_columns)),
+        )
+        report = await run_in_threadpool(run_investigation, request)
+    except DatasetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DatasetStoreError as exc:
+        raise HTTPException(status_code=500, detail="Dataset storage is unavailable") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _persist_report(report, body.persist)
+    return report
 
 
 @app.post("/v1/inspect", response_model=InvestigationReport)
@@ -171,6 +329,17 @@ async def _stage_upload(upload: UploadFile, destination: Path) -> int:
 def _safe_upload_name(filename: str | None) -> str:
     name = (filename or "dataset.csv").replace("\\", "/").rsplit("/", maxsplit=1)[-1]
     return name.strip() or "dataset.csv"
+
+
+def _dataset_response(metadata: DatasetMetadata) -> DatasetSnapshotResponse:
+    return DatasetSnapshotResponse(
+        dataset_id=metadata.dataset_id,
+        name=metadata.name,
+        format=metadata.format.value,
+        size_bytes=metadata.size_bytes,
+        content_sha256=metadata.content_sha256,
+        created_at=metadata.created_at,
+    )
 
 
 def _reject_invalid_csv_report(report: InvestigationReport) -> None:
