@@ -72,7 +72,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 .workspace-heading .eyebrow { margin-bottom: 6px; }
 .workspace-heading h2 { margin: 0; font: 700 22px var(--display); letter-spacing: -.04em; }
 .workspace-index { padding-bottom: 4px; color: #9aa39c; font: 10px var(--mono); letter-spacing: .08em; }
-.workflow-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding-bottom: 24px; border-bottom: 1px solid #e8eae5; }
+.workflow-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; padding-bottom: 24px; border-bottom: 1px solid #e8eae5; }
 .workflow-tab { min-height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid #e3e7e1; border-radius: 7px; background: transparent; color: #707b73; text-align: left; font-size: 12px; transition: background .15s, border-color .15s, color .15s; }
 .workflow-tab:hover { border-color: #a8c9bc; color: var(--ink); }
 .workflow-tab.is-active { border-color: #8bb7a8; background: #eff6f0; color: var(--teal-dark); font-weight: 600; }
@@ -111,6 +111,26 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 .report-lookup-row { display: flex; gap: 9px; }
 .report-lookup-row input { flex: 1; }
 .report-lookup-row .primary-button { flex: 0 0 auto; }
+.dataset-upload-form { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.25fr); gap: 15px; align-items: end; padding-bottom: 22px; border-bottom: 1px solid #e9ece7; }
+.dataset-metadata-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; align-items: end; }
+.dataset-metadata-fields input, .stored-compare select { width: 100%; height: 39px; padding: 0 11px; border: 1px solid #dce2db; border-radius: 5px; background: #fff; color: var(--ink); font-size: 11px; }
+.dataset-metadata-fields .primary-button { grid-column: 1 / -1; justify-self: end; }
+.dataset-library-heading { display: flex; align-items: end; justify-content: space-between; margin: 22px 0 12px; }
+.dataset-library-heading .eyebrow { margin: 0 0 5px; font-size: 9px; }
+.dataset-library-heading h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 14px var(--display); }
+.secondary-button { min-height: 32px; padding: 0 11px; border: 1px solid #dce2db; border-radius: 5px; background: #fff; color: #5e6c62; font-size: 10px; }
+.secondary-button:disabled, .text-button:disabled { cursor: wait; opacity: .55; }
+.dataset-empty { margin: 0; padding: 18px; border: 1px dashed #dce4dc; border-radius: 6px; color: #8b968d; text-align: center; font-size: 11px; }
+.dataset-table-wrap { border: 1px solid #e7eae4; border-radius: 6px; background: #fff; }
+.dataset-table code { color: #738078; font: 9px var(--mono); }
+.dataset-actions { display: flex; gap: 10px; }
+.text-button { padding: 4px 2px; border: 0; background: transparent; color: var(--teal); font-size: 10px; font-weight: 600; }
+.text-button:hover { text-decoration: underline; }
+.danger-text { color: #b45d48; }
+.stored-compare { margin-top: 22px; padding-top: 4px; border-top: 1px solid #e9ece7; }
+.stored-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.stored-compare .key-field { margin-top: 0; }
+.stored-compare .form-footer { margin-top: 15px; }
 .error-message { display: flex; align-items: center; gap: 9px; margin-top: 17px; padding: 11px 13px; border: 1px solid #efd4ca; border-radius: 6px; background: #fff8f5; color: #984d3d; font-size: 12px; }
 .error-message > span { width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: #f5e1da; font: 700 11px var(--mono); }
 
@@ -210,6 +230,9 @@ tbody td { color: #6c786f; }
   .workflow-tab { min-height: 44px; gap: 6px; padding: 0 8px; font-size: 10px; }
   .tab-number { display: none; }
   .file-grid { grid-template-columns: 1fr; gap: 12px; }
+  .dataset-upload-form { grid-template-columns: 1fr; }
+  .dataset-metadata-fields { grid-template-columns: 1fr 1fr; }
+  .stored-compare-grid { grid-template-columns: 1fr; gap: 0; }
   .form-footer { flex-wrap: wrap; }
   .privacy-note { order: 2; }
   .form-footer .primary-button { order: 3; width: 100%; }

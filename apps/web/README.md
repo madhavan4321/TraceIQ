@@ -38,9 +38,13 @@ origin.
 - **Inspect** uploads one CSV and returns its profile, findings, stages, and evidence.
 - **Compare** uploads baseline and candidate CSVs. Enter comma-separated key columns
   for keyed comparison, or leave the field empty for keyless multiset comparison.
+- **Datasets** stores reusable CSV snapshots in the API's configured data directory,
+  lists saved datasets, and lets you inspect or compare stored dataset IDs. Delete
+  removes a snapshot from that library.
 - **Open report** retrieves a saved report by report ID.
 - Enable **Save report for later** to persist the result in the API's configured SQLite
-  report store. Uploaded CSVs are temporary and are not retained as dataset snapshots.
+  report store. Direct uploads from **Inspect** and **Compare** are temporary; uploads
+  stored through **Datasets** remain available until deleted.
 
 The report view includes the core's status, dataset profiles, stage outcomes, findings,
 counts, evidence examples, and typed provenance. Partial reports keep their failed and

@@ -60,6 +60,15 @@ export interface InvestigationReport {
   warnings: string[];
 }
 
+export interface DatasetSnapshot {
+  dataset_id: string;
+  name: string;
+  format: string;
+  size_bytes: number;
+  content_sha256: string;
+  created_at: string;
+}
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "";
 
 async function requestReport(url: string, init?: RequestInit): Promise<InvestigationReport> {
@@ -102,4 +111,75 @@ export function compareDatasets(
 
 export function getReport(reportId: string): Promise<InvestigationReport> {
   return requestReport(`/v1/reports/${encodeURIComponent(reportId)}`);
+}
+
+export async function listDatasets(): Promise<DatasetSnapshot[]> {
+  const response = await fetch(`${apiBaseUrl}/v1/datasets`);
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = payload && typeof payload === "object" && "detail" in payload
+      ? String(payload.detail)
+      : `The API returned HTTP ${response.status}.`;
+    throw new Error(detail);
+  }
+  return payload as DatasetSnapshot[];
+}
+
+export function addDataset(file: File, datasetId: string, name: string): Promise<DatasetSnapshot> {
+  const body = new FormData();
+  body.append("file", file);
+  if (datasetId.trim()) body.append("dataset_id", datasetId.trim());
+  if (name.trim()) body.append("name", name.trim());
+  return requestJson("/v1/datasets", { method: "POST", body });
+}
+
+export async function deleteDataset(datasetId: string): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/v1/datasets/${encodeURIComponent(datasetId)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const detail = payload && typeof payload === "object" && "detail" in payload
+      ? String(payload.detail)
+      : `The API returned HTTP ${response.status}.`;
+    throw new Error(detail);
+  }
+}
+
+export function inspectStoredDataset(datasetId: string, persist: boolean): Promise<InvestigationReport> {
+  return requestReport(`/v1/datasets/${encodeURIComponent(datasetId)}/inspect`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ persist }),
+  });
+}
+
+export function compareStoredDatasets(
+  baselineDatasetId: string,
+  candidateDatasetId: string,
+  keyColumns: string[],
+  persist: boolean,
+): Promise<InvestigationReport> {
+  return requestReport("/v1/dataset-comparisons", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      baseline_dataset_id: baselineDatasetId,
+      candidate_dataset_id: candidateDatasetId,
+      key_columns: keyColumns,
+      persist,
+    }),
+  });
+}
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${apiBaseUrl}${url}`, init);
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = payload && typeof payload === "object" && "detail" in payload
+      ? String(payload.detail)
+      : `The API returned HTTP ${response.status}.`;
+    throw new Error(detail);
+  }
+  return payload as T;
 }

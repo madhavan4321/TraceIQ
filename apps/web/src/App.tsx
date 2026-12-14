@@ -1,17 +1,24 @@
 import { useState, type FormEvent } from "react";
 import {
+  addDataset,
   compareDatasets,
+  compareStoredDatasets,
+  deleteDataset,
   getReport,
   inspectDataset,
+  inspectStoredDataset,
+  listDatasets,
+  type DatasetSnapshot,
   type InvestigationReport,
 } from "./api";
 
-type Workflow = "inspect" | "compare" | "report";
+type Workflow = "inspect" | "compare" | "report" | "datasets";
 
 const workflows: Array<{ id: Workflow; label: string; number: string }> = [
   { id: "inspect", label: "Inspect", number: "01" },
   { id: "compare", label: "Compare", number: "02" },
   { id: "report", label: "Open report", number: "03" },
+  { id: "datasets", label: "Datasets", number: "04" },
 ];
 
 export default function App() {
@@ -23,6 +30,12 @@ export default function App() {
   const [reportId, setReportId] = useState("");
   const [persist, setPersist] = useState(false);
   const [report, setReport] = useState<InvestigationReport | null>(null);
+  const [datasets, setDatasets] = useState<DatasetSnapshot[]>([]);
+  const [datasetFile, setDatasetFile] = useState<File | null>(null);
+  const [datasetId, setDatasetId] = useState("");
+  const [datasetName, setDatasetName] = useState("");
+  const [storedBaseline, setStoredBaseline] = useState("");
+  const [storedCandidate, setStoredCandidate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,10 +87,95 @@ export default function App() {
     }
   }
 
+  async function refreshDatasets() {
+    setError(null);
+    setBusy(true);
+    try {
+      setDatasets(await listDatasets());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The dataset library could not be loaded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStoreDataset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!datasetFile) {
+      setError("Choose a CSV file to store.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const added = await addDataset(datasetFile, datasetId, datasetName);
+      setDatasetFile(null);
+      setDatasetId("");
+      setDatasetName("");
+      setDatasets((current) => [...current.filter((item) => item.dataset_id !== added.dataset_id), added]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The dataset could not be stored.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStoredInspect(id: string) {
+    setError(null);
+    setReport(null);
+    setBusy(true);
+    try {
+      setReport(await inspectStoredDataset(id, persist));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The dataset could not be inspected.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStoredCompare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!storedBaseline || !storedCandidate) {
+      setError("Choose a baseline and candidate dataset.");
+      return;
+    }
+    setError(null);
+    setReport(null);
+    setBusy(true);
+    try {
+      setReport(await compareStoredDatasets(
+        storedBaseline,
+        storedCandidate,
+        keyColumns.split(",").map((column) => column.trim()).filter(Boolean),
+        persist,
+      ));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The datasets could not be compared.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteDataset(id: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      await deleteDataset(id);
+      setDatasets((current) => current.filter((item) => item.dataset_id !== id));
+      if (storedBaseline === id) setStoredBaseline("");
+      if (storedCandidate === id) setStoredCandidate("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The dataset could not be deleted.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function selectWorkflow(nextWorkflow: Workflow) {
     setWorkflow(nextWorkflow);
     setError(null);
     setReport(null);
+    if (nextWorkflow === "datasets") void refreshDatasets();
   }
 
   return (
@@ -169,6 +267,85 @@ export default function App() {
               </button>
             </div>
           </form>
+        ) : workflow === "datasets" ? (
+          <div className="investigation-form dataset-workspace">
+            <div className="form-copy">
+              <span className="form-icon" aria-hidden="true">▤</span>
+              <div>
+                <h3>Manage reusable dataset snapshots</h3>
+                <p>Store CSV snapshots once, then inspect or compare them whenever you need.</p>
+              </div>
+            </div>
+
+            <form className="dataset-upload-form" onSubmit={handleStoreDataset}>
+              <FileField file={datasetFile} id="dataset-file" label="Dataset CSV" onFileChange={setDatasetFile} />
+              <div className="dataset-metadata-fields">
+                <div>
+                  <label className="field-label" htmlFor="dataset-id">Dataset ID (optional)</label>
+                  <input id="dataset-id" onChange={(event) => setDatasetId(event.target.value)} placeholder="Generated if blank" value={datasetId} />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="dataset-name">Dataset name (optional)</label>
+                  <input id="dataset-name" onChange={(event) => setDatasetName(event.target.value)} placeholder={datasetFile?.name ?? "Defaults to filename"} value={datasetName} />
+                </div>
+                <button className="primary-button" disabled={busy || !datasetFile} type="submit">
+                  {busy ? "Saving…" : "Store dataset"}<span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </form>
+
+            <div className="dataset-library-heading">
+              <div><p className="eyebrow">SAVED SNAPSHOTS</p><h3>Dataset library <span className="count-badge">{datasets.length}</span></h3></div>
+              <button className="secondary-button" disabled={busy} onClick={() => void refreshDatasets()} type="button">Refresh</button>
+            </div>
+            {datasets.length === 0 ? (
+              <p className="dataset-empty">{busy ? "Loading datasets…" : "No saved datasets yet. Store a CSV above to get started."}</p>
+            ) : (
+              <div className="table-scroll dataset-table-wrap">
+                <table className="dataset-table">
+                  <thead><tr><th>Name</th><th>Dataset ID</th><th>Size</th><th>Added</th><th>Actions</th></tr></thead>
+                  <tbody>{datasets.map((dataset) => (
+                    <tr key={dataset.dataset_id}>
+                      <th scope="row">{dataset.name}</th>
+                      <td><code>{dataset.dataset_id}</code></td>
+                      <td>{formatBytes(dataset.size_bytes)}</td>
+                      <td>{new Date(dataset.created_at).toLocaleDateString()}</td>
+                      <td className="dataset-actions">
+                        <button aria-label={`Inspect ${dataset.name}`} className="text-button" disabled={busy} onClick={() => void handleStoredInspect(dataset.dataset_id)} type="button">Inspect</button>
+                        <button aria-label={`Delete ${dataset.name}`} className="text-button danger-text" disabled={busy} onClick={() => void handleDeleteDataset(dataset.dataset_id)} type="button">Delete</button>
+                      </td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+
+            {datasets.length > 0 && (
+              <form className="stored-compare" onSubmit={handleStoredCompare}>
+                <div className="dataset-library-heading"><div><p className="eyebrow">COMPARE SNAPSHOTS</p><h3>Compare stored datasets</h3></div></div>
+                <div className="stored-compare-grid">
+                  <label className="key-field"><span className="field-label">Baseline dataset</span>
+                    <select onChange={(event) => setStoredBaseline(event.target.value)} required value={storedBaseline}>
+                      <option value="">Choose baseline</option>{datasets.map((item) => <option key={item.dataset_id} value={item.dataset_id}>{item.name} ({item.dataset_id})</option>)}
+                    </select>
+                  </label>
+                  <label className="key-field"><span className="field-label">Candidate dataset</span>
+                    <select onChange={(event) => setStoredCandidate(event.target.value)} required value={storedCandidate}>
+                      <option value="">Choose candidate</option>{datasets.map((item) => <option key={item.dataset_id} value={item.dataset_id}>{item.name} ({item.dataset_id})</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className="key-field"><label className="field-label" htmlFor="stored-key-columns">Comparison key columns</label>
+                  <input id="stored-key-columns" onChange={(event) => setKeyColumns(event.target.value)} placeholder="customer_id, order_id" value={keyColumns} />
+                  <p className="field-hint">Separate composite key columns with commas. Leave empty for multiset comparison.</p>
+                </div>
+                <div className="form-footer">
+                  <label className="persist-toggle" htmlFor="persist-stored-report"><input checked={persist} id="persist-stored-report" onChange={(event) => setPersist(event.target.checked)} type="checkbox" /><span className="custom-check" aria-hidden="true">✓</span><span>Save report for later</span></label>
+                  <button className="primary-button" disabled={busy || datasets.length < 2} type="submit">{busy ? "Comparing…" : "Compare stored datasets"}<span aria-hidden="true">↗</span></button>
+                </div>
+              </form>
+            )}
+          </div>
         ) : (
           <form className="investigation-form" onSubmit={handleInvestigation}>
             <div className="form-copy">
