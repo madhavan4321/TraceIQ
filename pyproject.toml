@@ -23,13 +23,14 @@ dev = ["pytest>=8.3,<9", "ruff>=0.9,<1"]
 packages = ["packages/traceiq-core/src/traceiq"]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/traceiq-core/tests"]
+testpaths = ["packages/traceiq-core/tests", "apps/cli/tests"]
+pythonpath = ["packages/traceiq-core/src", "apps/cli/src"]
 addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["packages/traceiq-core/src"]
+src = ["packages/traceiq-core/src", "apps/cli/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
