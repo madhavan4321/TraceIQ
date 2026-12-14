@@ -233,6 +233,19 @@ def _capture_csv_snapshot(source_path: Path, snapshot_path: Path) -> tuple[str, 
     return content_sha256, size_bytes
 
 
+def capture_csv_snapshot(
+    source_path: str | Path,
+    snapshot_path: str | Path,
+) -> tuple[str, int]:
+    """Copy a CSV snapshot while hashing, validating UTF-8, and checking source stability.
+
+    The destination's parent directory must already exist. The destination file is
+    replaced with the copied source bytes; callers that need atomic publication should
+    pass a temporary path and rename it only after this function succeeds.
+    """
+    return _capture_csv_snapshot(Path(source_path), Path(snapshot_path))
+
+
 def _collect(lazy_frame: pl.LazyFrame, source: str | Path) -> pl.DataFrame:
     try:
         return lazy_frame.collect(engine="streaming")

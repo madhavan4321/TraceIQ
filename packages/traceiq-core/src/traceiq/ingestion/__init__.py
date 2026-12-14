@@ -7,6 +7,7 @@ from traceiq.ingestion.csv import (
     CsvSourceChangedError,
     MalformedCsvError,
     StagedCsv,
+    capture_csv_snapshot,
     profile_csv,
     profile_lazy_frame,
     scan_csv,
@@ -15,6 +16,7 @@ from traceiq.ingestion.csv import (
 )
 
 __all__ = [
+    "capture_csv_snapshot",
     "CsvEncodingError",
     "CsvIngestionError",
     "CsvIngestionOptions",
