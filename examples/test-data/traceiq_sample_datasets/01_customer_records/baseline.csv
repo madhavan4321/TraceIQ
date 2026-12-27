@@ -1,0 +1,6 @@
+customer_id,name,city,credit_score,is_active
+1001,Aarav,Chennai,720,True
+1002,Diya,Bengaluru,680,True
+1003,Kabir,Hyderabad,750,False
+1004,Meera,Chennai,710,True
+1005,Ishaan,Pune,690,True

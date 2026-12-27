@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +75,40 @@ def test_health_endpoint_returns_service_status() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_core_investigations_are_serialized_within_the_api_process() -> None:
+    first_entered = threading.Event()
+    second_entered = threading.Event()
+    release_first = threading.Event()
+    active_calls = 0
+    state_lock = threading.Lock()
+
+    def operation() -> str:
+        nonlocal active_calls
+        with state_lock:
+            active_calls += 1
+            if active_calls == 1:
+                first_entered.set()
+            else:
+                second_entered.set()
+        try:
+            release_first.wait(timeout=2)
+            return "complete"
+        finally:
+            with state_lock:
+                active_calls -= 1
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(api_main._run_serialized, operation)
+        assert first_entered.wait(timeout=1)
+        second = executor.submit(api_main._run_serialized, operation)
+        overlapped = second_entered.wait(timeout=0.1)
+        release_first.set()
+        assert first.result(timeout=1) == "complete"
+        assert second.result(timeout=1) == "complete"
+
+    assert not overlapped
 
 
 def test_inspect_delegates_to_core_and_cleans_staged_upload(

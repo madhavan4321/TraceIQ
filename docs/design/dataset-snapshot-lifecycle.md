@@ -15,9 +15,13 @@ continue through the existing core reporting APIs, which validate and analyze th
 snapshot path and expected content hash. Local filesystem paths remain storage details;
 interfaces should identify datasets by dataset ID.
 
-## Follow-on integration
+## API and web integration (implemented)
 
-The API can later add routes to upload snapshots into `DatasetStore`, list and delete
-stored datasets, and run inspect/compare requests by dataset ID. The current API uploads
-files to temporary paths, so it does not yet use this store. Retention policies, access
-control, and multi-user ownership also remain outside this core storage milestone.
+The API stores uploaded snapshots in `DatasetStore`, lists and deletes datasets, and
+runs inspect/compare investigations by dataset ID. The web app exposes these workflows
+through its Datasets library. Direct inspect/compare uploads remain temporary. Public
+metadata responses omit server-local snapshot paths.
+
+Retention policies, access control, and multi-user ownership remain deployment-level
+decisions. The current API is configured for local development by default; do not expose
+it to other users until the deployment model and corresponding controls are defined.

@@ -60,5 +60,7 @@ traceiq report r-12345
 - CLI implementation complete: command layer, Rich formatter, independently installable
   package metadata, tests, README, and root discovery configuration are in place.
 - Local development install: `py -m pip install -e ".[dev,cli]" -e apps\cli`.
-- Verification: full suite passed (134 tests); Ruff passed for the CLI, core, tests, and
-  root configuration. Git staging and commit are pending review and user approval.
+- Verification at the CLI milestone: full suite passed (134 tests); Ruff passed for the
+  CLI, core, tests, and root configuration.
+- Git status: committed as `917f2f5` (`feat(cli): add TraceIQ command line interface`)
+  and pushed to `origin/main`.

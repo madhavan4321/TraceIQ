@@ -1,0 +1,4 @@
+order_id,customer_id,order_total,order_date,sales_channel
+5001,1001,1250.50,2026-10-01,web
+5002,1002,899.00,2026-10-02,store
+5003,1003,1499.99,2026-10-03,web

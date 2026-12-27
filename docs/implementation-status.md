@@ -54,48 +54,60 @@ that are later established.
 
 ## Verification completed
 
-- Python full suite: **183 passed**, with one upstream Starlette/httpx deprecation
-  warning.
-- Ruff: passed. The command printed access-denied warnings while scanning existing
-  temporary directories, but reported all checks passed.
-- Web tests: **15 passed** across 2 test files.
-- Web production build: passed with TypeScript compilation and Vite bundling.
-- `git diff --check`: passed for the reviewed web changes.
+- Clean-checkout package install built and installed `traceiq-core`, `traceiq-cli`, and
+  `traceiq-api`; the `traceiq` command starts and displays help.
+- Clean-checkout Python suite: **174 passed**. The working tree's expanded suite also
+  passed **184 tests**, including an untracked sample-dataset QA test pack.
+- Ruff: passed.
+- Clean web install: `npm ci` completed with zero reported vulnerabilities; web tests
+  passed (**15 tests across 2 files**) and the production build passed.
+- The API test extra now installs `httpx2`, which current Starlette `TestClient` uses.
+- API core investigations are serialized to one active analysis per process; the
+  concurrency behavior has a unit test.
+- Two repeatable benchmark runs used 100,000 rows and 102,867,921 bytes per CSV. Full
+  keyed investigation peaks were approximately 968 MB and 997 MB working set on an
+  8 GiB machine. Results and methodology are in
+  [`benchmarks/README.md`](../packages/traceiq-core/benchmarks/README.md).
+- `git diff --check` passed for the reviewed changes.
 
 ## Optimization and completion opportunities
 
-### Priority 1: measure the core's memory and reread costs
+### Priority 1: extend core memory and reread measurements
 
-- Run and document repeatable benchmarks for CSV snapshot capture, downstream Parquet
-  rereads, group-by operations, and joins at representative file sizes.
-- Record peak memory and elapsed time, then set practical size or concurrency guidance
-  based on measured behavior.
+- The benchmark harness measures CSV capture, Parquet staging and rereads, group-by,
+  keyed join, and end-to-end investigation. Two runs at about 100 MB per CSV are
+  recorded. The 500 MB and 1 GB tiers were not run because the 100 MB tier already used
+  close to 1 GB of process working set.
+- Do not infer limits for larger files or concurrent investigations from those runs.
+  Repeat on a higher-memory machine before setting broader capacity guarantees.
 - Review whether repeated `DatasetStore` construction and metadata reads need caching
   after profiling; preserve snapshot integrity and cross-process correctness.
 
-### Priority 2: harden API operations
+### Priority 2: keep API within the documented local-use boundary
 
-- Define authentication, authorization, and per-user dataset ownership before exposing
-  the service beyond a trusted local environment.
-- Define retention and cleanup policies for persisted snapshots and reports.
-- Add request-level concurrency limits and storage capacity controls if the API will
-  serve multiple users or large uploads.
-- Add deployment guidance for secrets, persistent volumes, backups, CORS, health checks,
-  and database migration/restore procedures where applicable.
+- The current release scope is single-user local use. The API binds to loopback by
+  default and has no authentication, authorization, or per-user ownership; remote or
+  shared deployment is out of scope until separately designed.
+- Snapshots remain until explicitly deleted; reports remain in SQLite without automatic
+  expiry. Backups require stopping the API and copying the report database and complete
+  dataset store directory.
+- Uploads default to a 100 MiB per-file limit. There is no aggregate disk quota. Core
+  investigations are serialized to one active analysis per API process; near-limit
+  requests should use the default single worker and avoid parallel uploads.
+- The full local deployment decision and operational boundaries are in
+  [`local-deployment-security.md`](design/local-deployment-security.md).
+- If the service needs LAN, internal-team, or public access, authentication, ownership,
+  CORS, quotas, retention automation, and concurrency controls become release work.
 
-### Priority 3: finish documentation and release checks
+### Priority 3: complete any scope expansion and release packaging
 
-- Align the root README and implementation plan with the shipped CLI, API, web, and
-  dataset-store capabilities.
-- Add end-to-end operational instructions for configuring `TRACEIQ_DATA_DIR`,
-  `TRACEIQ_REPORT_DB`, and `TRACEIQ_MAX_UPLOAD_BYTES` across supported environments.
-- Decide whether browser/API deployment, authentication, and production support are part
-  of the release target; the current implementation plan does not specify these goals.
-- Run the complete release checklist on a clean checkout and verify installation of
-  each independently installable package.
+- Root, CLI, API, web, lifecycle, and status documentation now reflects implemented
+  features and environment settings. The clean-checkout verification is recorded above.
+- Production deployment, published package releases, and stronger multi-user security
+  remain outside the local-use scope and require a separate target decision.
 
 ## Current verification note
 
-The API and web persistent-dataset changes have been reviewed and staged as separate
-milestones. Their commits and remote verification are tracked in Git history after the
-milestone commits are created.
+Persistent-dataset API and web changes were committed separately as `e1e98bf` and
+`296224f`, then pushed to `origin/main`. The status and optimization roadmap was committed
+as `b1bb07b`. Local `main` and `origin/main` were verified at that commit.

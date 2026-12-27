@@ -1,8 +1,9 @@
 # TraceIQ Web
 
 The TraceIQ web app is a React interface for the TraceIQ REST API. It supports CSV
-profiling, keyed or keyless comparisons, and retrieval of saved reports. The browser
-renders the report returned by the API; investigation logic remains in `traceiq-core`.
+profiling, keyed or keyless comparisons, retrieval of saved reports, and management of
+persistent dataset snapshots. The browser renders reports returned by the API;
+investigation logic remains in `traceiq-core`.
 
 ## Run locally
 
@@ -28,10 +29,11 @@ file with:
 VITE_API_BASE_URL=http://localhost:8000
 ```
 
-For production hosting, configure the web host or reverse proxy to route `/v1` to the
-TraceIQ API. The API does not currently enable cross-origin requests; a direct
-cross-origin `VITE_API_BASE_URL` requires CORS to be configured on the API for the web
-origin.
+The current release is intended for local use. It has no authentication or per-user
+dataset ownership, so do not expose the API or web server on a LAN or public network.
+Remote hosting requires a separate security decision, access controls, and an explicit
+same-origin proxy or CORS policy before exposure. See the
+[local deployment security decision](../../docs/design/local-deployment-security.md).
 
 ## Use
 

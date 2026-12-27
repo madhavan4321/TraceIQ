@@ -1,0 +1,120 @@
+{
+  "environment": {
+    "git_revision": "b1bb07b8a32de68a9355d385250f9764ececbeb6",
+    "logical_cpu_count": 8,
+    "physical_memory_bytes": 8317952000,
+    "platform": "Windows-11-10.0.26200-SP0",
+    "polars": "1.44.2",
+    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.13.9",
+    "traceiq_core": "0.1.0"
+  },
+  "methodology": {
+    "cache_state": "operating-system file cache is uncontrolled",
+    "generation": "deterministic integer formulas; CSV generation excluded from operation timing",
+    "memory_metric": "sampled process working set; 10 ms interval where supported"
+  },
+  "run_id": "7796c52086314b45ba5edac96fd3456b",
+  "schema_version": 1,
+  "started_at_utc": "2026-12-14T17:06:06.181171+00:00",
+  "workloads": [
+    {
+      "baseline_csv_bytes": 102867921,
+      "candidate_csv_bytes": 102867924,
+      "column_count": 4,
+      "columns": [
+        "id",
+        "category",
+        "amount",
+        "description"
+      ],
+      "operations": [
+        {
+          "elapsed_seconds": 0.692585,
+          "metrics": {
+            "sha256": "7ab6ca124c7f0e3679b0d1cbf20b280f2a68398dd3fc7abb139c8325267c6067",
+            "snapshot_bytes": 102867921,
+            "source_bytes": 102867921
+          },
+          "name": "csv_snapshot_capture_hash",
+          "peak_working_set_bytes": 55013376
+        },
+        {
+          "elapsed_seconds": 1.257001,
+          "metrics": {
+            "datasets_staged": 2,
+            "parquet_bytes": 643935,
+            "source_bytes": 205735845
+          },
+          "name": "csv_to_parquet_stage_pair",
+          "peak_working_set_bytes": 540729344
+        },
+        {
+          "elapsed_seconds": 0.173825,
+          "metrics": {
+            "columns": 4,
+            "duplicate_rows": 0,
+            "reread_bytes": 321698,
+            "rows": 100000
+          },
+          "name": "parquet_reread_profile",
+          "peak_working_set_bytes": 577826816
+        },
+        {
+          "elapsed_seconds": 0.007779,
+          "metrics": {
+            "groups": 100,
+            "input_rows": 100000
+          },
+          "name": "parquet_group_by",
+          "peak_working_set_bytes": 578461696
+        },
+        {
+          "elapsed_seconds": 0.029528,
+          "metrics": {
+            "join_key": "id",
+            "matched_rows": 100000
+          },
+          "name": "parquet_keyed_join",
+          "peak_working_set_bytes": 579461120
+        },
+        {
+          "elapsed_seconds": 1.789843,
+          "metrics": {
+            "analysis_status": "complete",
+            "finding_count": 1,
+            "stage_count": 4,
+            "summary": {
+              "counts_by_severity": {
+                "error": 0,
+                "info": 0,
+                "warning": 1
+              },
+              "finding_count": 1,
+              "totals": {
+                "columns:benchmark-after": 4,
+                "columns:benchmark-before": 4,
+                "duplicate_rows:benchmark-after": 0,
+                "duplicate_rows:benchmark-before": 0,
+                "missing_values:benchmark-after": 0,
+                "missing_values:benchmark-before": 0,
+                "records_added": 0,
+                "records_modified": 1000,
+                "records_removed": 0,
+                "rows:benchmark-after": 100000,
+                "rows:benchmark-before": 100000,
+                "schema_added_columns": 0,
+                "schema_removed_columns": 0,
+                "schema_type_changes": 0
+              }
+            }
+          },
+          "name": "end_to_end_keyed_investigation",
+          "peak_working_set_bytes": 996937728
+        }
+      ],
+      "payload_width_characters": 1000,
+      "rows_per_dataset": 100000
+    }
+  ]
+}

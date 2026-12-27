@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -106,6 +108,7 @@ app = FastAPI(
     version="0.1.0",
     description="HTTP access to TraceIQ core investigations and saved reports.",
 )
+_INVESTIGATION_LOCK = threading.Lock()
 
 
 @app.get("/health")
@@ -193,7 +196,9 @@ async def inspect_stored_dataset(
         store = await run_in_threadpool(DatasetStore, DATA_STORE_DIR)
         dataset = await run_in_threadpool(store.get, dataset_id)
         request = InvestigationRequest(operation="inspect", datasets=(dataset,))
-        report = await run_in_threadpool(run_investigation, request)
+        report = await run_in_threadpool(
+            _run_serialized, lambda: run_investigation(request)
+        )
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except DatasetStoreError as exc:
@@ -217,7 +222,9 @@ async def compare_stored_datasets(body: DatasetComparisonRequest) -> Investigati
             datasets=(baseline, candidate),
             comparison_options=ComparisonOptions(key_columns=tuple(body.key_columns)),
         )
-        report = await run_in_threadpool(run_investigation, request)
+        report = await run_in_threadpool(
+            _run_serialized, lambda: run_investigation(request)
+        )
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except DatasetStoreError as exc:
@@ -243,7 +250,9 @@ async def inspect_csv(
                 operation="inspect",
                 datasets=(DatasetSource(path=path, name=name),),
             )
-            report = await run_in_threadpool(run_investigation_from_sources, request)
+            report = await run_in_threadpool(
+                _run_serialized, lambda: run_investigation_from_sources(request)
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         finally:
@@ -286,7 +295,9 @@ async def compare_csv(
                     ),
                     comparison_options=ComparisonOptions(key_columns=tuple(key_columns or ())),
                 )
-                report = await run_in_threadpool(run_investigation_from_sources, request)
+                report = await run_in_threadpool(
+                    _run_serialized, lambda: run_investigation_from_sources(request)
+                )
             finally:
                 await baseline.close()
                 await candidate.close()
@@ -324,6 +335,12 @@ async def _stage_upload(upload: UploadFile, destination: Path) -> int:
                 )
             output.write(chunk)
     return total_bytes
+
+
+def _run_serialized[ResultT](operation: Callable[[], ResultT]) -> ResultT:
+    """Limit this API process to one active core investigation at a time."""
+    with _INVESTIGATION_LOCK:
+        return operation()
 
 
 def _safe_upload_name(filename: str | None) -> str:

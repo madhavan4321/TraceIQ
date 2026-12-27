@@ -21,6 +21,13 @@ uvicorn traceiq_api.main:app --host 127.0.0.1 --port 8000
 
 The interactive OpenAPI page is available at `http://127.0.0.1:8000/docs`.
 
+This release is intended for single-user local use. The documented server binds to
+`127.0.0.1`; the API has no authentication or per-user ownership. Do not bind it to a
+LAN or public interface. Anyone with local access to the API can use all stored datasets
+and reports. Core investigations run one at a time per API process; keep Uvicorn at its
+default single worker. There is no aggregate dataset-store quota. See the
+[local deployment security decision](../../docs/design/local-deployment-security.md).
+
 ## Routes
 
 - `GET /health` returns `{ "status": "ok" }`.
@@ -71,7 +78,7 @@ Direct investigation uploads are staged to temporary CSV files and removed after
 request. Persistent dataset uploads are captured as immutable snapshots under the
 configured data directory. Dataset metadata responses omit the server-local snapshot
 path. The per-file upload limit defaults to 100 MiB and can be configured with
-`TRACEIQ_MAX_UPLOAD_BYTES`.
+`TRACEIQ_MAX_UPLOAD_BYTES`, which must be a positive integer number of bytes.
 
 Set `TRACEIQ_REPORT_DB` to choose the SQLite report database. The default on Windows is
 `%LOCALAPPDATA%\TraceIQ\reports.sqlite3`. Set `TRACEIQ_DATA_DIR` to choose the persistent

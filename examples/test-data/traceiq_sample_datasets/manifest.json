@@ -1,0 +1,23 @@
+{
+  "project": "TraceIQ",
+  "purpose": "Synthetic CSV fixtures for local and automated testing",
+  "scenarios": [
+    "01_customer_records/baseline.csv",
+    "01_customer_records/candidate.csv",
+    "02_schema_drift/baseline.csv",
+    "02_schema_drift/candidate.csv",
+    "03_keyless_multiset/baseline.csv",
+    "03_keyless_multiset/candidate.csv",
+    "04_invalid_duplicate_keys/baseline.csv",
+    "04_invalid_duplicate_keys/candidate.csv",
+    "05_invalid_null_keys/baseline.csv",
+    "05_invalid_null_keys/candidate.csv",
+    "06_nulls_and_duplicates/baseline.csv",
+    "06_nulls_and_duplicates/candidate.csv",
+    "07_case_sensitive/baseline.csv",
+    "07_case_sensitive/candidate.csv",
+    "08_parser_errors/malformed.csv",
+    "08_parser_errors/invalid_utf8.csv"
+  ],
+  "safety": "All records are fictional; no personal data."
+}

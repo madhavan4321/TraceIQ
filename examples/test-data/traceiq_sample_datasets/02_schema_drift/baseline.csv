@@ -1,0 +1,4 @@
+order_id,customer_id,order_total,order_date,legacy_code
+5001,1001,1250.5,2026-10-01,A1
+5002,1002,899.0,2026-10-02,A2
+5003,1003,1499.99,2026-10-03,A3
